@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import eye_badge, glasses %}
+{% block title %}Screening result{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('patient_detail', pid=p.id) }}">← {{ p.name }}</a></p>
+<div class="row between">
+  <h1>Screening result {{ eye_badge(s) }}</h1>
+  <div class="row">
+    <a class="btn secondary" href="{{ url_for('screen', pid=p.id) }}">Screen again</a>
+    <a class="btn" href="{{ url_for('therapy', pid=p.id) }}">Start adaptive therapy</a>
+  </div>
+</div>
+<p class="muted">{{ s.created_at.strftime('%d %b %Y %H:%M') }} · source: {{ 'live webcam eye tracking' if s.source == 'live' else 'recorded test-set session' }}</p>
+
+<div class="grid grid-4" style="margin-bottom:20px">
+  <div class="stat"><div class="v" style="font-size:1.25rem">{{ s.label }}</div><div class="k">Diagnosis</div></div>
+  <div class="stat"><div class="v">{{ s.confidence|pct }}</div><div class="k">Confidence</div></div>
+  <div class="stat"><div class="v">{{ (s.severity * 100)|round|int }}%</div><div class="k">Severity ({{ s.severity_level }})</div></div>
+  <div class="stat"><div class="v">{{ s.latency_ms }} ms</div><div class="k">Model response latency</div></div>
+</div>
+
+{% if quality.ground_truth %}
+<div class="flash {{ 'success' if quality.ground_truth == s.label else 'error' }}">
+  Ground truth for this recording: <strong>{{ quality.ground_truth }}</strong>{% if quality.true_severity %} (severity {{ (quality.true_severity * 100)|round|int }}%){% endif %}.
+  {{ 'The prediction is correct.' if quality.ground_truth == s.label else 'The model misclassified this recording. The Evaluation page shows overall error rates.' }}
+</div>
+{% elif quality.detection_rate is defined %}
+<div class="flash info">Eye-tracking quality: both eyes were detected in {{ (quality.detection_rate * 100)|round|int }}% of {{ quality.frames }} frames.
+  Webcam tracking is much noisier than the glasses' infrared cameras, so treat live webcam results as indicative only.</div>
+{% endif %}
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Class probabilities</h2>
+    {% for name, v in probs.items() %}
+      <div class="row between small"><span>{{ name }}</span><span>{{ v|pct }}</span></div>
+      <div class="bar" style="margin-bottom:10px"><div style="width:{{ v * 100 }}%"></div></div>
+    {% endfor %}
+    <h3 style="margin-top:18px">Recommended LCD shutter therapy</h3>
+    {{ glasses() }}
+    <p class="small">{% if plan.occluded_eye != 'none' %}Occlude the <strong>{{ plan.occluded_eye }}</strong> (stronger) eye
+      {{ (plan.duty_cycle * 100)|round|int }}% of the time at {{ plan.frequency_hz }} Hz, {{ plan.session_minutes }} min per session.
+      {% else %}No occlusion needed.{% endif %}</p>
+  </div>
+  <div class="card">
+    <h2>Horizontal gaze vs target</h2>
+    <div class="chart-box"><canvas id="gx"></canvas></div>
+    <h2 style="margin-top:14px">Fixation error per eye</h2>
+    <div class="chart-box" style="height:200px"><canvas id="err"></canvas></div>
+  </div>
+</div>
+<div class="grid grid-2">
+  <div class="card"><h2>Eye alignment (left − right)</h2><div class="chart-box" style="height:220px"><canvas id="align"></canvas></div></div>
+  <div class="card"><h2>Pupil diameter</h2><div class="chart-box" style="height:220px"><canvas id="pupil"></canvas></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const T = {{ trace|tojson }};
+const idx = T.map((_, i) => i);
+const col = i => T.map(r => r[i]);
+const C = { t: '#8a93a6', l: '#e0703a', r: '#2f6fde' };
+const line = (label, data, color, dash) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2,
+  pointRadius: 0, tension: .2, borderDash: dash || [] });
+const opts = y => ({ maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
+  scales: { x: { title: { display: true, text: 'frame' } }, y: { title: { display: true, text: y } } } });
+const byId = id => document.getElementById(id);
+const fixErr = gi => T.map(r => Math.hypot(r[gi] - r[0], r[gi + 1] - r[1]));
+
+new Chart(byId('gx'), { type: 'line', options: opts('gaze x'), data: { labels: idx, datasets: [
+  line('Target', col(0), C.t, [6, 4]), line('Left eye', col(2), C.l), line('Right eye', col(4), C.r)] } });
+new Chart(byId('err'), { type: 'line', options: opts('error'), data: { labels: idx, datasets: [
+  line('Left eye', fixErr(2), C.l), line('Right eye', fixErr(4), C.r)] } });
+new Chart(byId('align'), { type: 'line', options: opts('deviation'), data: { labels: idx, datasets: [
+  line('Δx', col(8), '#7c4ddb'), line('Δy', col(9), '#1f9d6b')] } });
+new Chart(byId('pupil'), { type: 'line', options: opts('diameter'), data: { labels: idx, datasets: [
+  line('Left pupil', col(6), C.l), line('Right pupil', col(7), C.r)] } });
+
+// animate the recommended occlusion pattern on the glasses
+const occluded = {{ plan.occluded_eye|tojson }}, duty = {{ plan.duty_cycle }}, hz = {{ plan.frequency_hz or 1 }};
+if (occluded !== 'none') {
+  const lens = document.querySelector('#glasses .lens[data-eye="' + occluded + '"]');
+  const period = 1000 / hz;
+  setInterval(() => lens.setAttribute('fill-opacity', (performance.now() % period) < duty * period ? .92 : 0), 40);
+}
+</script>
+{% endblock %}

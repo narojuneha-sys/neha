@@ -1,0 +1,81 @@
+{
+  "dataset": "synthetic",
+  "n_train": 9600,
+  "n_test": 2400,
+  "models": {
+    "CNN-LSTM (proposed)": {
+      "accuracy": 0.8495833333333334,
+      "precision": 0.8623133863305253,
+      "recall": 0.8495833333333334,
+      "f1": 0.8521080187300077,
+      "severity_mae": 0.08519443869590759,
+      "latency_ms": 101.8165779998526,
+      "params": 112516
+    },
+    "CNN only": {
+      "accuracy": 0.8595833333333334,
+      "precision": 0.8841735309147625,
+      "recall": 0.8595833333333335,
+      "f1": 0.8629731870863675,
+      "severity_mae": 0.08529765158891678,
+      "latency_ms": 5.8197800000198185,
+      "params": 39684
+    },
+    "LSTM only": {
+      "accuracy": 0.8429166666666666,
+      "precision": 0.8566972398417158,
+      "recall": 0.8429166666666666,
+      "f1": 0.8458527656191498,
+      "severity_mae": 0.08435706049203873,
+      "latency_ms": 302.10505400027614,
+      "params": 36548
+    },
+    "Random Forest baseline": {
+      "accuracy": 0.87,
+      "precision": 0.8810458623907117,
+      "recall": 0.87,
+      "f1": 0.8721270557092042,
+      "severity_mae": null,
+      "latency_ms": 42.95276999997441,
+      "params": null
+    }
+  },
+  "per_class": {
+    "Normal": {
+      "precision": 0.7337526205450734,
+      "recall": 0.875,
+      "f1-score": 0.798175598631699,
+      "support": 800.0
+    },
+    "Amblyopia - Left eye": {
+      "precision": 0.9408369408369408,
+      "recall": 0.815,
+      "f1-score": 0.8734092431346283,
+      "support": 800.0
+    },
+    "Amblyopia - Right eye": {
+      "precision": 0.9123505976095617,
+      "recall": 0.85875,
+      "f1-score": 0.8847392144236961,
+      "support": 800.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      700,
+      38,
+      62
+    ],
+    [
+      144,
+      652,
+      4
+    ],
+    [
+      110,
+      3,
+      687
+    ]
+  ],
+  "trained_at": "2026-10-05 12:31"
+}

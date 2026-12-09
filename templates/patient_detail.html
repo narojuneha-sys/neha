@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import eye_badge %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block content %}
+<div class="row between">
+  <div><h1>{{ p.name }}</h1>
+    <p class="muted">Age {{ p.age }} · {{ p.gender or '-' }} · added {{ p.created_at.strftime('%d %b %Y') }} · {{ eye_badge(p.latest_screening) }}</p></div>
+  <div class="row">
+    <a class="btn" href="{{ url_for('screen', pid=p.id) }}">Run screening</a>
+    <a class="btn secondary" href="{{ url_for('therapy', pid=p.id) }}">Start therapy session</a>
+  </div>
+</div>
+{% if p.notes %}<div class="card"><strong>Notes:</strong> {{ p.notes }}</div>{% endif %}
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Current adaptive therapy plan</h2>
+    <table>
+      <tr><td>Affected eye</td><td><strong>{{ plan.affected_eye|capitalize }}</strong></td></tr>
+      <tr><td>LCD shutter occludes</td><td>{{ plan.occluded_eye|capitalize }} eye</td></tr>
+      <tr><td>Occlusion duty cycle</td><td>{{ (plan.duty_cycle * 100)|round|int }}% at {{ plan.frequency_hz }} Hz</td></tr>
+      <tr><td>Recommended session</td><td>{{ plan.session_minutes }} min</td></tr>
+      <tr><td>Starting difficulty</td><td>Level {{ plan.start_level }}</td></tr>
+    </table>
+    <p class="muted small">{{ plan.note }}</p>
+  </div>
+  <div class="card">
+    <h2>Therapy progress</h2>
+    {% if progress.sessions %}<div class="chart-box"><canvas id="progressChart"></canvas></div>
+    {% else %}<p class="muted">No therapy sessions yet.</p>{% endif %}
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Screening history</h2>
+    {% if p.screenings %}
+    <table><tr><th>Date</th><th>Source</th><th>Result</th><th>Severity</th><th>Latency</th></tr>
+      {% for s in p.screenings %}
+      <tr><td class="small"><a href="{{ url_for('screening_result', sid=s.id) }}">{{ s.created_at.strftime('%d %b %H:%M') }}</a></td>
+          <td class="small">{{ s.source }}</td><td>{{ eye_badge(s) }}</td>
+          <td>{% if s.source == 'image' %}-{% else %}{{ (s.severity * 100)|round|int }}%{% endif %}</td><td class="small">{{ s.latency_ms }} ms</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No screenings yet.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Therapy sessions</h2>
+    {% if p.sessions %}
+    <table><tr><th>Date</th><th>Trials</th><th>Accuracy</th><th>Max level</th><th>Reaction</th></tr>
+      {% for s in p.sessions %}
+      <tr><td class="small">{{ s.created_at.strftime('%d %b %H:%M') }}</td><td>{{ s.trials }}</td>
+          <td>{{ s.accuracy|pct }}</td><td>{{ s.max_level }}</td><td>{{ s.avg_reaction_ms|round|int }} ms</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No sessions yet.</p>{% endif %}
+  </div>
+</div>
+
+<form method="post" action="{{ url_for('patient_delete', pid=p.id) }}" onsubmit="return confirm('Delete this patient and all their records?')">
+  <button class="btn danger">Delete patient</button>
+</form>
+{% endblock %}
+{% block scripts %}
+{% if progress.sessions %}
+<script>
+const prog = {{ progress|tojson }};
+new Chart(document.getElementById('progressChart'), {
+  type: 'line',
+  data: {
+    labels: prog.sessions.map(s => s.date),
+    datasets: [
+      { label: 'Accuracy %', data: prog.sessions.map(s => s.accuracy), borderColor: '#2f6fde', backgroundColor: '#2f6fde', yAxisID: 'y', tension: .25 },
+      { label: 'Max level', data: prog.sessions.map(s => s.level), borderColor: '#e0703a', backgroundColor: '#e0703a', yAxisID: 'y1', tension: .25 },
+    ]
+  },
+  options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+    scales: { y: { min: 0, max: 100, title: { display: true, text: 'Accuracy %' } },
+              y1: { position: 'right', min: 0, max: {{ 20 }}, grid: { drawOnChartArea: false }, title: { display: true, text: 'Level' } } } }
+});
+</script>
+{% endif %}
+{% endblock %}

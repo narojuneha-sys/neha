@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import eye_badge %}
+{% block title %}Eye photo result{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('patient_detail', pid=p.id) }}">← {{ p.name }}</a></p>
+<div class="row between">
+  <h1>Eye photo result {{ eye_badge(s) }}</h1>
+  <a class="btn secondary" href="{{ url_for('screen', pid=p.id) }}">Screen again</a>
+</div>
+<p class="muted">{{ s.created_at.strftime('%d %b %Y %H:%M') }} · source: {{ 'held-out dataset photo' if d.ground_truth else 'uploaded photo' }}
+  · {{ d.image_size[0] }} × {{ d.image_size[1] }} px</p>
+
+<div class="grid grid-4" style="margin-bottom:20px">
+  <div class="stat"><div class="v" style="font-size:1.25rem">{{ s.label }}</div><div class="k">Eye alignment</div></div>
+  <div class="stat"><div class="v">{{ s.confidence|pct }}</div><div class="k">Confidence</div></div>
+  <div class="stat"><div class="v">{{ d.strabismus_probability|pct }}</div><div class="k">Strabismus probability</div></div>
+  <div class="stat"><div class="v">{{ s.latency_ms }} ms</div><div class="k">Eye detection + model latency</div></div>
+</div>
+
+{% if d.ground_truth %}
+<div class="flash {{ 'success' if d.ground_truth == s.label else 'error' }}">
+  Dataset label for this photo: <strong>{{ d.ground_truth }}</strong>.
+  {{ 'The prediction is correct.' if d.ground_truth == s.label else 'The model misclassified this photo. The Evaluation page shows overall error rates.' }}
+</div>
+{% endif %}
+{% if not d.both_detected %}
+<div class="flash info">The Haar cascades did not find both eyes, so one or both eye boxes are estimated from the photo layout.
+  Coordinates are less reliable; a sharper, front-facing photo cropped to the eyes works best.</div>
+{% endif %}
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Class probabilities</h2>
+    {% for name, v in probs.items() %}
+      <div class="row between small"><span>{{ name }}</span><span>{{ v|pct }}</span></div>
+      <div class="bar" style="margin-bottom:10px"><div style="width:{{ v * 100 }}%"></div></div>
+    {% endfor %}
+    <p class="small"><strong>{{ s.label }}:</strong> {{ info[s.label] }}</p>
+    <p class="small muted">{% if s.label != 'Normal' %}Misaligned eyes are a major risk factor for amblyopia. Run the gaze test to check
+      which eye is affected and how severely; the therapy plan is based on that test.
+      {% else %}No misalignment found in this photo. Amblyopia can also occur with straight eyes, so the gaze test is still worthwhile.{% endif %}
+      A photo cannot show which eye is amblyopic.</p>
+  </div>
+  <div class="card">
+    <h2>Detected eye coordinates</h2>
+    <img class="plot" src="{{ d.preview }}" alt="Photo with detected eye boxes and pupil centres" style="width:100%">
+    <table class="small" style="margin-top:10px">
+      <tr><th>Eye</th><th>Box (x, y, w, h)</th><th>Pupil (px)</th><th>Pupil offset</th><th>Diameter</th></tr>
+      {% for side in ('right', 'left') %}{% set e = d.eyes[side] %}
+      <tr><td>{{ side|capitalize }}</td><td>{{ e.box|join(', ') }}</td><td>{{ e.pupil|join(', ') }}</td>
+          <td>{{ '%+.2f'|format(e.norm[0]) }}, {{ '%+.2f'|format(e.norm[1]) }}</td><td>{{ e.pupil_diameter }} px</td></tr>
+      {% endfor %}
+    </table>
+    <p class="small muted">Right and left are the patient's own eyes. Pupil offset is the pupil position inside the eye box,
+      from −1 (left / top edge) to +1 (right / bottom edge).
+      XML cascades that located the eyes: {% if d.xml_used %}{% for x in d.xml_used %}<code>{{ x }}</code>{{ ', ' if not loop.last }}{% endfor %}{% else %}none{% endif %}.</p>
+  </div>
+</div>
+{% endblock %}

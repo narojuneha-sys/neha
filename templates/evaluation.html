@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Model evaluation{% endblock %}
+{% block content %}
+<h1>Model evaluation</h1>
+<h2>1. Gaze model: affected-eye identification (CNN-LSTM)</h2>
+{% if not m %}
+  <div class="card"><p>No metrics yet. Train the models with <code>python -m ml.train</code>.</p></div>
+{% else %}
+{% set best = m.models.items()|sort(attribute='1.f1', reverse=true)|first %}
+{% set proposed = m.models['CNN-LSTM (proposed)'] %}
+<p class="muted">Held-out test set of {{ m.n_test }} recordings ({{ m.n_train }} used for training) · dataset: <strong>{{ m.dataset }}</strong> · trained {{ m.trained_at }}.
+  Task: 3-class affected-eye identification (normal / left / right amblyopia).</p>
+{% if m.dataset == 'synthetic' %}
+<div class="flash info">These numbers come from the simulated eye-movement dataset (see <code>ml/dataset.py</code>). They show the pipeline works end to end, not clinical accuracy.
+  To validate on real data, export recordings to <code>data/real_dataset.npz</code> and retrain. Section 2 below reports the model trained on real photographs.</div>
+{% endif %}
+
+<div class="grid grid-4" style="margin-bottom:20px">
+  <div class="stat"><div class="v">{{ proposed.accuracy|pct }}</div><div class="k">CNN-LSTM accuracy</div></div>
+  <div class="stat"><div class="v">{{ proposed.precision|pct }}</div><div class="k">Precision (macro)</div></div>
+  <div class="stat"><div class="v">{{ proposed.recall|pct }}</div><div class="k">Recall (macro)</div></div>
+  <div class="stat"><div class="v">{{ proposed.f1|pct }}</div><div class="k">F1-score (macro)</div></div>
+  <div class="stat"><div class="v">{{ '%.1f'|format(proposed.latency_ms) }} ms</div><div class="k">Response latency / recording</div></div>
+</div>
+
+<div class="card">
+  <h2>Model comparison</h2>
+  <table>
+    <tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>Severity MAE</th><th>Latency</th><th>Parameters</th></tr>
+    {% for name, r in m.models.items() %}
+    <tr class="{{ 'best' if name == best[0] }}">
+      <td>{{ name }}</td><td>{{ r.accuracy|pct }}</td><td>{{ r.precision|pct }}</td><td>{{ r.recall|pct }}</td><td>{{ r.f1|pct }}</td>
+      <td>{{ '%.3f'|format(r.severity_mae) if r.severity_mae is not none else '-' }}</td>
+      <td>{{ '%.1f'|format(r.latency_ms) }} ms</td><td>{{ '{:,}'.format(r.params) if r.params else '-' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="small muted">The highlighted row has the best F1. Latency is the time for one forward pass on one 60-frame recording on this machine's CPU.
+    Severity MAE is the mean absolute error of the predicted severity score (0-1 scale).</p>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Per-class results (CNN-LSTM)</h2>
+    <table>
+      <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr>
+      {% for name, r in m.per_class.items() %}
+      <tr><td>{{ name }}</td><td>{{ r.precision|pct }}</td><td>{{ r.recall|pct }}</td><td>{{ r['f1-score']|pct }}</td><td>{{ r.support|int }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="small muted" style="margin-top:12px">Most errors are very mild amblyopia classified as normal. At low severity the weak eye
+      behaves almost like a healthy eye, which matches the clinical difficulty of screening mild cases.</p>
+  </div>
+  <div class="card"><h2>Confusion matrix</h2>
+    <img class="plot" src="{{ url_for('static', filename='results/confusion_matrix.png') }}" alt="Confusion matrix"></div>
+</div>
+<div class="card"><h2>Training curves (CNN-LSTM)</h2>
+  <img class="plot" src="{{ url_for('static', filename='results/training_history.png') }}" alt="Training history"></div>
+{% endif %}
+
+<h2 style="margin-top:34px">2. Eye-photo model: strabismus detection on real photographs</h2>
+{% if not sm %}
+  <div class="card"><p>No metrics yet. Download the data with <code>python -m ml.download_data</code>, then train with <code>python -m ml.train_strabismus</code>.</p></div>
+{% else %}
+{% set fusion = sm.models['CNN + eye coordinates (proposed)'] %}
+{% set best_photo = sm.models.items()|sort(attribute='1.f1', reverse=true)|first %}
+<p class="muted">Dataset: <strong>{{ sm.dataset }}</strong> · {{ sm.n_images }} photos of about {{ sm.n_subjects }} people
+  ({% for n, c in sm.class_counts.items() %}{{ n }} {{ c }}{{ ', ' if not loop.last }}{% endfor %}) · trained {{ sm.trained_at }}.
+  Evaluation: {{ sm.n_folds }}-fold cross-validation, so every photo is tested exactly once by a model that never saw it.
+  Near-duplicate photos of the same person always stay in the same fold.</p>
+<div class="flash info">These are real photographs, so these numbers are measured accuracy on this dataset. It is a small web-collected
+  dataset with class labels only, not a clinical trial, and strabismus is a risk factor for amblyopia rather than amblyopia itself.</div>
+
+<div class="grid grid-4" style="margin-bottom:20px">
+  <div class="stat"><div class="v">{{ fusion.screening.accuracy|pct }}</div><div class="k">Screening accuracy (normal vs strabismus)</div></div>
+  <div class="stat"><div class="v">{{ fusion.screening.sensitivity|pct }}</div><div class="k">Sensitivity ({{ fusion.screening.tp }} of {{ fusion.screening.tp + fusion.screening.fn }} strabismus photos found)</div></div>
+  <div class="stat"><div class="v">{{ fusion.screening.specificity|pct }}</div><div class="k">Specificity ({{ fusion.screening.tn }} of {{ fusion.screening.tn + fusion.screening.fp }} normal photos cleared)</div></div>
+  <div class="stat"><div class="v">{{ fusion.accuracy|pct }}</div><div class="k">5-class accuracy (± {{ '%.1f'|format(fusion.accuracy_std * 100) }} across folds)</div></div>
+  <div class="stat"><div class="v">{{ '%.0f'|format(sm.latency_ms.full_pipeline) }} ms</div><div class="k">Response latency / photo</div></div>
+</div>
+
+<div class="card">
+  <h2>Model comparison ({{ sm.n_folds }}-fold cross-validation, 5 classes)</h2>
+  <table>
+    <tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>Screening sens.</th><th>Screening spec.</th></tr>
+    {% for name, r in sm.models.items() %}
+    <tr class="{{ 'best' if name == best_photo[0] }}">
+      <td>{{ name }}</td>
+      <td>{{ r.accuracy|pct }} ± {{ '%.1f'|format(r.accuracy_std * 100) }}</td><td>{{ r.precision|pct }}</td>
+      <td>{{ r.recall|pct }}</td><td>{{ r.f1|pct }} ± {{ '%.1f'|format(r.f1_std * 100) }}</td>
+      <td>{{ r.screening.sensitivity|pct }}</td><td>{{ r.screening.specificity|pct }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p class="small muted">Mean ± standard deviation over the {{ sm.n_folds }} folds; precision, recall and F1 are macro-averaged. Chance level for five classes is 20%.
+    The proposed model fuses a MobileNetV2 image branch with {{ sm.n_coord_features }} eye and pupil coordinate features from the OpenCV Haar cascade XML files
+    ({{ '{:,}'.format(sm.params.total) }} parameters, {{ '{:,}'.format(sm.params.trainable_head) }} trained here). Screening columns merge the four strabismus types into one positive class.</p>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Per-class results (CNN + eye coordinates)</h2>
+    <table>
+      <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Photos</th></tr>
+      {% for name, r in sm.per_class.items() %}
+      <tr><td>{{ name }}</td><td>{{ r.precision|pct }}</td><td>{{ r.recall|pct }}</td><td>{{ r['f1-score']|pct }}</td><td>{{ r.support|int }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="small muted" style="margin-top:12px">Normal and esotropia are recognised best. The model often confuses exotropia, hypertropia and hypotropia with
+      one another; hypertropia and hypotropia in particular describe the same vertical misalignment seen from either eye.</p>
+    <h3 style="margin-top:18px">Deployed model on its held-out fold</h3>
+    <p class="small">The web app uses the model trained on {{ sm.n_train }} photos. On its {{ sm.n_test }} held-out photos it scores
+      {{ sm.test.accuracy|pct }} 5-class accuracy, {{ sm.test.screening.sensitivity|pct }} screening sensitivity and {{ sm.test.screening.specificity|pct }} specificity.
+      This fold happens to be the easiest of the five, so the cross-validation figures above are the fairer estimate.</p>
+  </div>
+  <div class="card"><h2>Confusion matrix (all {{ sm.n_images }} photos, cross-validated)</h2>
+    <img class="plot" src="{{ url_for('static', filename='results/strabismus_confusion.png') }}" alt="Strabismus confusion matrix"></div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Eye coordinates from the Haar cascade XML files</h2>
+    <img class="plot" src="{{ url_for('static', filename='results/strabismus_coordinates.jpg') }}" alt="Detected eye boxes and pupil centres, one photo per class">
+    <p class="small muted">One held-out photo per class with the detected eye boxes and pupil centres. Coordinates for all photos are in
+      <code>data/strabismus/eye_coordinates.csv</code>.</p>
+  </div>
+  <div class="card">
+    <h2>XML cascade usage</h2>
+    <table class="small">
+      <tr><th>Cascade file</th><th>Photos where it located an eye</th></tr>
+      {% for x, c in sm.xml_hits.items() %}
+      <tr><td><code>{{ x }}</code></td><td>{{ c }} / {{ sm.n_images }}</td></tr>
+      {% endfor %}
+    </table>
+    <p class="small muted" style="margin-top:12px">A cascade found both eyes in {{ sm.both_eyes_detected }} of {{ sm.n_images }} photos; a missing eye box is estimated from the photo layout.
+      The face cascades score 0 because the dataset photos are already cropped to the eyes. They are used when a full-face photo is uploaded.</p>
+  </div>
+</div>
+<div class="card"><h2>Training curves (deployed photo model)</h2>
+  <img class="plot" src="{{ url_for('static', filename='results/strabismus_history.png') }}" alt="Photo model training history"></div>
+{% endif %}
+
+<h2 style="margin-top:34px">3. Real amblyopia gaze coordinates</h2>
+{% if not gaze %}
+  <div class="card"><p>Not downloaded. Run <code>python -m ml.download_data</code>.</p></div>
+{% else %}
+<div class="card">
+  <p class="muted">Binocular gaze recordings of {{ gaze|length }} children with clinically diagnosed amblyopia during a visual search task
+    (Zenodo record 17046553, CC-BY 4.0), stored in <code>data/amblyopia_gaze/</code>.</p>
+  <table>
+    <tr><th>Patient</th><th>Age</th><th>Type</th><th>Amblyopic eye</th><th>Acuity (amblyopic / fellow)</th><th>Recording</th><th>Valid samples</th><th>Median gaze speed (amblyopic / fellow)</th></tr>
+    {% for g in gaze %}
+    <tr><td>{{ g.id }}</td><td>{{ g.age }}</td><td>{{ g.type }}</td><td>{{ g.amblyopic_eye|capitalize }}</td>
+        <td>{{ g.acuity_amblyopic }} / {{ g.acuity_fellow }}</td><td>{{ g.duration_s }} s, {{ g.samples }} samples</td><td>{{ g.valid|pct }}</td>
+        <td>{{ '%.1f'|format(g.speed_amblyopic) }} / {{ '%.1f'|format(g.speed_fellow) }} °/s</td></tr>
+    {% endfor %}
+  </table>
+  <p class="small muted" style="margin-top:12px">These recordings are shown for reference and are not used to train the CNN-LSTM. There are only five patients with
+    6 to 23 seconds each, all with a right amblyopic eye, no stimulus position to measure tracking error against, and no healthy controls on the same task.
+    The amblyopic eye moves faster than the fellow eye in two patients and about the same in three, which is too little data to draw a conclusion from.</p>
+</div>
+{% endif %}
+{% endblock %}

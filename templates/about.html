@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}System architecture{% endblock %}
+{% block content %}
+<h1>System architecture</h1>
+<p class="muted">How the smart therapeutic glasses turn eye movements into a diagnosis and an adaptive therapy loop.</p>
+
+<div class="card">
+  <svg viewBox="0 0 1000 300" style="width:100%;height:auto" role="img" aria-label="Pipeline diagram">
+    <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#6b7385"/></marker></defs>
+    <g font-family="Segoe UI, sans-serif" font-size="13" text-anchor="middle">
+      <rect x="10" y="30" width="160" height="90" rx="10" fill="#e8f0fd" stroke="#2f6fde"/>
+      <text x="90" y="62" font-weight="700">Sensors</text><text x="90" y="82">IR eye cameras</text><text x="90" y="100">+ scene camera</text>
+
+      <rect x="210" y="30" width="170" height="90" rx="10" fill="#e8f0fd" stroke="#2f6fde"/>
+      <text x="295" y="62" font-weight="700">OpenCV eye tracking</text><text x="295" y="82">face/eye detection,</text><text x="295" y="100">pupil localisation</text>
+
+      <rect x="420" y="30" width="170" height="90" rx="10" fill="#e8f0fd" stroke="#2f6fde"/>
+      <text x="505" y="62" font-weight="700">Gaze features</text><text x="505" y="82">60 frames × 12 signals</text><text x="505" y="100">+ error, velocity</text>
+
+      <rect x="630" y="30" width="170" height="90" rx="10" fill="#fdf1dc" stroke="#d98a12"/>
+      <text x="715" y="62" font-weight="700">CNN-LSTM</text><text x="715" y="82">Conv1D → LSTM</text><text x="715" y="100">class + severity heads</text>
+
+      <rect x="840" y="30" width="150" height="90" rx="10" fill="#e3f5ec" stroke="#1f9d6b"/>
+      <text x="915" y="62" font-weight="700">Diagnosis</text><text x="915" y="82">normal / left / right</text><text x="915" y="100">severity 0-1</text>
+
+      <rect x="630" y="190" width="170" height="90" rx="10" fill="#e3f5ec" stroke="#1f9d6b"/>
+      <text x="715" y="222" font-weight="700">Adaptive therapy plan</text><text x="715" y="242">occlusion duty cycle,</text><text x="715" y="260">session length, level</text>
+
+      <rect x="420" y="190" width="170" height="90" rx="10" fill="#e8f0fd" stroke="#2f6fde"/>
+      <text x="505" y="222" font-weight="700">LCD shutter lenses</text><text x="505" y="242">occlude stronger eye</text><text x="505" y="260">at 2 Hz</text>
+
+      <rect x="210" y="190" width="170" height="90" rx="10" fill="#e8f0fd" stroke="#2f6fde"/>
+      <text x="295" y="222" font-weight="700">Vision training</text><text x="295" y="242">Tumbling-E, 2-down/1-up</text><text x="295" y="260">staircase difficulty</text>
+
+      <rect x="10" y="190" width="160" height="90" rx="10" fill="#fdf1dc" stroke="#d98a12"/>
+      <text x="90" y="222" font-weight="700">Monitoring DB</text><text x="90" y="242">sessions, accuracy,</text><text x="90" y="260">progress charts</text>
+    </g>
+    <g stroke="#6b7385" stroke-width="2" fill="none" marker-end="url(#ar)">
+      <path d="M170 75H206"/><path d="M380 75H416"/><path d="M590 75H626"/><path d="M800 75H836"/>
+      <path d="M915 120V235H804"/><path d="M630 235H594"/><path d="M420 235H384"/><path d="M210 235H174"/>
+      <path d="M90 190V160H715V124" stroke-dasharray="5 4"/>
+    </g>
+    <text x="400" y="154" font-size="12" fill="#6b7385" font-family="Segoe UI, sans-serif">performance history feeds back into the next plan</text>
+  </svg>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Gaze features per frame</h2>
+    <table class="small">
+      {% for f in features %}<tr><td>{{ loop.index0 }}</td><td><code>{{ f }}</code></td></tr>{% endfor %}
+    </table>
+    <p class="small muted">Before the network sees them, each eye's tracking error (gaze − target) and gaze velocity are added,
+      giving 20 input channels.</p>
+  </div>
+  <div class="card">
+    <h2>Mapping to project objectives</h2>
+    <table class="small">
+      <tr><td>Real-time detection</td><td>CNN-LSTM on a 6-second gaze recording, with inference latency measured</td></tr>
+      <tr><td>Continuous eye tracking</td><td>OpenCV pupil tracking (webcam stands in for IR eye cameras)</td></tr>
+      <tr><td>Affected-eye identification</td><td>3-class output: normal / left / right</td></tr>
+      <tr><td>Adaptive vision training</td><td>Staircase Tumbling-E; start level and occlusion adapt from history</td></tr>
+      <tr><td>Smart occlusion control</td><td><code>ShutterController</code> + <code>/api/patients/&lt;id&gt;/shutter</code> (serial driver optional)</td></tr>
+      <tr><td>CNN &amp; LSTM analysis</td><td>CNN-LSTM compared with CNN-only, LSTM-only and Random Forest</td></tr>
+      <tr><td>Therapy monitoring</td><td>SQLite history, progress charts, dashboard</td></tr>
+      <tr><td>Performance evaluation</td><td>Accuracy, precision, recall, F1, response latency</td></tr>
+      <tr><td>Training on real data</td><td>Eye-photo model: MobileNetV2 CNN fused with eye and pupil coordinates from the OpenCV Haar cascade XML files,
+        trained on 509 real strabismus photographs</td></tr>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import glasses %}
+{% block title %}Therapy · {{ p.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('patient_detail', pid=p.id) }}">← {{ p.name }}</a></p>
+<h1>Adaptive vision training</h1>
+<div class="grid grid-side">
+  <div class="card">
+    <div class="game" id="game">
+      <div class="optotype" id="opto">E</div>
+      <div class="feedback" id="fb"></div>
+      <div class="overlay" id="overlay">
+        <h2>Tumbling-E acuity training</h2>
+        <p>Show which way the <strong>E</strong> points using the arrow keys or the buttons below.<br>
+           Two correct answers in a row make the E smaller and fainter. A mistake makes it easier again.</p>
+        <div class="row" style="justify-content:center">
+          <label style="margin:0;color:#fff" for="dur">Session length</label>
+          <select id="dur" style="width:auto">
+            <option value="60">1 min (demo)</option>
+            <option value="120">2 min</option>
+            <option value="300">5 min</option>
+            <option value="{{ plan.session_minutes * 60 }}" selected>{{ plan.session_minutes }} min (prescribed)</option>
+          </select>
+        </div>
+        <button class="btn lg" id="startBtn">Start session</button>
+      </div>
+    </div>
+    <div class="arrows">
+      <span></span><button class="btn secondary" data-dir="up" aria-label="up">↑</button><span></span>
+      <button class="btn secondary" data-dir="left" aria-label="left">←</button>
+      <button class="btn secondary" data-dir="down" aria-label="down">↓</button>
+      <button class="btn secondary" data-dir="right" aria-label="right">→</button>
+    </div>
+  </div>
+  <div>
+    <div class="card">
+      <h3>Smart glasses: LCD shutter</h3>
+      {{ glasses() }}
+      <p class="small muted" id="shutterText">
+        {% if plan.occluded_eye != 'none' %}During the session the <strong>{{ plan.occluded_eye }}</strong> lens darkens
+          {{ (plan.duty_cycle * 100)|round|int }}% of each {{ (1000 / plan.frequency_hz)|int }} ms cycle, so the
+          <strong>{{ plan.affected_eye }}</strong> eye does the work. Without the glasses, cover the {{ plan.occluded_eye }} eye by hand.
+        {% else %}No amblyopia on record, so both lenses stay clear. Run a screening first for a personalised plan.{% endif %}
+      </p>
+    </div>
+    <div class="card">
+      <h3>Live session</h3>
+      <table class="small">
+        <tr><td>Time left</td><td id="sTime">-</td></tr>
+        <tr><td>Level</td><td id="sLevel">{{ plan.start_level }} / {{ max_level }}</td></tr>
+        <tr><td>Trials</td><td id="sTrials">0</td></tr>
+        <tr><td>Accuracy</td><td id="sAcc">-</td></tr>
+        <tr><td>Avg reaction</td><td id="sRt">-</td></tr>
+      </table>
+      <p class="small muted">{{ plan.note }}</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/therapy.js') }}"></script>
+<script>
+initTherapy({ pid: {{ p.id }}, plan: {{ plan.to_dict()|tojson }}, maxLevel: {{ max_level }} });
+</script>
+{% endblock %}

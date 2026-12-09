@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Screening · {{ p.name }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('patient_detail', pid=p.id) }}">← {{ p.name }}</a></p>
+<h1>Amblyopia screening</h1>
+<p class="muted">The patient follows the yellow target with their eyes, keeping the head still, while the eye tracker records both eyes.
+The CNN-LSTM then analyses gaze movement, pupil behaviour, alignment and fixation stability.</p>
+
+<div class="grid grid-2">
+  <div class="card">
+    <h2>Live eye-tracking test (webcam)</h2>
+    <p class="muted small">Sit about 50 cm from the camera in even, bright light, facing the screen. The test takes about 6 seconds.
+      A webcam stands in here for the glasses' infrared eye cameras.</p>
+    <video id="cam" class="cam" autoplay playsinline muted></video>
+    <div class="row" style="margin-top:12px">
+      <button class="btn secondary" id="camBtn">1. Enable camera</button>
+      <button class="btn" id="startBtn" disabled>2. Start test</button>
+    </div>
+    <p id="liveStatus" class="small muted"></p>
+    <img id="preview" class="plot" style="display:none;margin-top:8px" alt="eye detection preview">
+  </div>
+  <div class="card">
+    <h2>Replay a recorded session</h2>
+    <p class="muted small">No camera, or want to demo the model? Run the model on a held-out recording from the test set,
+      one it never saw during training. You pick the true condition and can check it against the prediction.</p>
+    <label for="sampleClass">Recording of a patient with</label>
+    <select id="sampleClass">
+      <option value="0">Normal vision</option>
+      <option value="1">Amblyopia in the LEFT eye</option>
+      <option value="2">Amblyopia in the RIGHT eye</option>
+    </select>
+    <p><button class="btn" id="sampleBtn">Analyse recording</button></p>
+    <p id="sampleStatus" class="small muted"></p>
+  </div>
+  <div class="card">
+    <h2>Eye photo alignment check</h2>
+    <p class="muted small">Strabismus (misaligned eyes) is the most common cause of amblyopia. This model was trained on real
+      eye photographs. Upload a well-lit photo showing both eyes, cropped to the eye region or a full face.</p>
+    <label for="photo">Photo of both eyes</label>
+    <input type="file" id="photo" accept="image/jpeg,image/png">
+    <p><button class="btn" id="photoBtn">Analyse photo</button></p>
+    <label for="photoClass">Or a held-out dataset photo showing</label>
+    <select id="photoClass">
+      <option value="0">Normal alignment</option>
+      <option value="1">Esotropia (inward turn)</option>
+      <option value="2">Exotropia (outward turn)</option>
+      <option value="3">Hypertropia (upward)</option>
+      <option value="4">Hypotropia (downward)</option>
+    </select>
+    <p><button class="btn secondary" id="photoSampleBtn">Analyse dataset photo</button></p>
+    <p id="photoStatus" class="small muted"></p>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Stimulus</h2>
+  <div class="stage" id="stage">
+    <div class="msg" id="stageMsg">Enable the camera and press “Start test”. Then follow the yellow dot with your eyes only.</div>
+    <div class="dot" id="dot" style="display:none"></div>
+    <div class="progress" id="prog" style="width:0"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/screen.js') }}"></script>
+<script>initScreening({{ p.id }});</script>
+{% endblock %}

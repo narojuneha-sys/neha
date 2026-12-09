@@ -1,0 +1,65 @@
+Eye Tracking Dataset and Structure
+-------------------------------------------
+
+Overview:
+This dataset contains eye-tracking recordings from two experiments. For experiment 1, there are data from 10 participants who followed a red dot on a white background using both a Tobii Pro Spectrum and a webcam. The purpose was to compare saccades and fixations detetection and behavior across two systems. For experiment 2, there are preliminary data from 5 participants with amblyopia recorded with a Pupil Core (Pupil Labs) eye tracker while they did a visual search task. The purpose of these preliminary data are to explore the ocular motor behavior of patients with this visual disorder while they do a naturalistic task.
+
+EXPERIMENT 1:
+Stimulus Presentation:
+- Display: Tobii Pro Spectrum monitor
+- Resolution: 1920 x 1080 pixels (52.8 x 29.7 cm)
+- Stimulus: Red dot (6 mm diameter)
+- Background: White
+- Duration per dot position: 1 to 3 seconds
+- Dot positions: Center and eccentricities at ±5 cm, ±15 cm, and ±20 cm
+- Viewing distance: 70 cm
+
+Tobii Data File Format:
+The Tobii data was recorded with the following key fields used for gaze estimation:
+- System Timestamp
+- right_gaze_point_on_display_area: Gaze position of right eye (normalized [0,1])
+- left_gaze_point_on_display_area: Gaze position of left eye (normalized [0,1])
+
+Full set of columns in Tobii file:
+System Timestamp, device_time_stamp, left_gaze_origin_in_trackbox_coordinate_system, left_gaze_origin_in_user_coordinate_system, left_gaze_origin_validity, left_gaze_point_in_user_coordinate_system, left_gaze_point_on_display_area, left_gaze_point_validity, left_pupil_diameter, left_pupil_validity, marker_type, right_gaze_origin_in_trackbox_coordinate_system, right_gaze_origin_in_user_coordinate_system, right_gaze_origin_validity, right_gaze_point_in_user_coordinate_system, right_gaze_point_on_display_area, right_gaze_point_validity, right_pupil_diameter, right_pupil_validity, system_time_stamp, system_timestamp, type
+
+Webcam Data File Format:
+The webcam-based gaze data was extracted using a deep learning pipeline (Mediapipe) and normalized to [0,1] screen coordinates.
+The following columns were used:
+- Timestamp
+- Right Eye X Normalized (normalized [0,1])
+- Right Eye Y Normalized (normalized [0,1])
+- Left Eye X Normalized  (normalized [0,1])
+- Left Eye Y Normalized  (normalized [0,1])
+
+Full set of columns in Webcam file:
+Timestamp, Right Eye X, Right Eye Y, Left Eye X, Left Eye Y, Markers, Left Eye X Normalized, Left Eye Y Normalized, Right Eye X Normalized, Right Eye Y Normalized, Left Eye X (cm), Left Eye Y (cm), Right Eye X (cm), Right Eye Y (cm)
+
+Note:
+- All data is aligned using timestamps.
+- Normalized coordinates refer to (0,0)=top-left and (1,1)=bottom-right of the screen.
+- For the tobii only valid gaze points were considered for analysis, based on validity flags in the Tobii dataset.
+- tobii_data_Patient_0X must be compared to webcam_gaze_data_Patient_0X
+
+
+EXPERIMENT 2:
+Stimulus Presentation:
+- Stimulus: Image included in the dataset (stimulus.pdf) printed on a DIN A4 paper
+- Task: to find the crocodile that wears the same sock as the template (same color and pattern)
+- Duration: Variable upon task completion
+- Viewing distance: 40 cm approximately
+
+Data File Format:
+The following columns were used:
+- gazeR_timestamp
+- gazeR_normal_x: x normal of the visual axis for the right eye in the world camera coordinate system.
+- gazeR_normal_y: y normal of the visual axis for the right eye in the world camera coordinate system.
+- gazeL_timestamp
+- gazeL_normal_x: x normal of the visual axis for the left eye in the world camera coordinate system.
+- gazeL_normal_y: y normal of the visual axis for the left eye in the world camera coordinate system.
+Files are named AX_Socks, where X is the participant ID.
+
+Note: 
+- As the eye tracker uses two cameras not in sync with each other to record positions of the two eyes, each eye has its own timestamp.
+- Gaze position data have been pre-processed to linearly interpolate periods of missing data (blinks) and convert data into degrees of visual angle. 
+- Clinical information of the 5 amblyopic participants is included in clinical_data_A.xlsx: age, gender (M: male; F: female), type of amblyopia (Amblyopia_type), amblyopic eye (Amblyopic_eye), undergoing treatment (Treatment_period), refractive error of the right eye (Sphere_RE, Cylinder_RE, Axis_RE), visual acuity of the right eye in decimal scale (AV_RE_decimal), visual acuity of the right eye in logMAR scale (AV_RE_logMAR), refractive error of the left eye (Sphere_LE, Cylinder_LE, Axis_LE), visual acuity of the left eye in decimal scale (AV_LE_decimal), visual acuity of the left eye in logMAR scale (AV_LE_logMAR).

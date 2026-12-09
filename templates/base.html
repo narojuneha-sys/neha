@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Smart Therapeutic Glasses{% endblock %} · AmblyoCare AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner">
+  <a class="logo" href="{{ url_for('index') }}">👓 AmblyoCare<span>AI</span></a>
+  {% if current_user.is_authenticated %}
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('patients') }}">Patients</a>
+  {% endif %}
+  <a href="{{ url_for('evaluation') }}">Model Evaluation</a>
+  <a href="{{ url_for('about') }}">System Architecture</a>
+  <div class="spacer"></div>
+  {% if current_user.is_authenticated %}
+    <span class="muted small">{{ current_user.name }}</span>
+    <a href="{{ url_for('logout') }}">Logout</a>
+  {% else %}
+    <a href="{{ url_for('login') }}">Login</a>
+    <a class="btn" href="{{ url_for('register') }}">Register</a>
+  {% endif %}
+</div></nav>
+<main class="container">
+  {% if not model_ready %}
+    <div class="flash info">The AI model has not been trained yet. Run <code>python -m ml.train</code> in the project folder, then restart the app.</div>
+  {% endif %}
+  {% if not photo_model_ready %}
+    <div class="flash info">The eye-photo model has not been trained yet. Run <code>python -m ml.download_data</code> and <code>python -m ml.train_strabismus</code>, then restart the app.</div>
+  {% endif %}
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer>AI-Powered Smart Therapeutic Glasses for Amblyopia Detection &amp; Adaptive Vision Training · Batch 12, CSM-B · Screening support tool only, not a medical diagnosis.</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

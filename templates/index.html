@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>AI-Powered Smart Therapeutic Glasses for Amblyopia</h1>
+  <p>Real-time lazy-eye detection, affected-eye identification, adaptive vision training and continuous therapy monitoring.
+     A CNN-LSTM model analyses gaze movement, pupil behaviour, eye alignment and fixation patterns, and electronically
+     controlled LCD shutter lenses replace the conventional eye patch.</p>
+  <div class="row" style="margin-top:18px">
+    {% if current_user.is_authenticated %}
+      <a class="btn lg" href="{{ url_for('dashboard') }}">Open dashboard</a>
+    {% else %}
+      <a class="btn lg" href="{{ url_for('register') }}">Get started</a>
+      <a class="btn lg secondary" href="{{ url_for('login') }}">Login</a>
+    {% endif %}
+  </div>
+</section>
+<div class="grid grid-3">
+  <div class="card feature"><div class="badge info">1 · Detect</div><h3>Real-time amblyopia screening</h3>
+    <p class="muted">The patient follows a moving target while the eye tracker records both eyes. The CNN-LSTM classifies the recording as normal, left-eye or right-eye amblyopia and estimates severity.</p></div>
+  <div class="card feature"><div class="badge info">2 · Treat</div><h3>Adaptive vision training</h3>
+    <p class="muted">A staircase-controlled acuity exercise gets harder or easier from trial to trial. Meanwhile the LCD shutter partially occludes the stronger eye on a duty cycle set by the patient's severity.</p></div>
+  <div class="card feature"><div class="badge info">3 · Monitor</div><h3>Continuous progress tracking</h3>
+    <p class="muted">Every screening and therapy session is stored. Accuracy, reaction time, difficulty level and severity trends are charted, and the therapy plan re-adapts after each session.</p></div>
+</div>
+{% endblock %}
